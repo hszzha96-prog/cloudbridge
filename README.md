@@ -1,21 +1,30 @@
-# 云桥战纪 · 1.0.0
+# 云桥战纪
 
-[在线游玩](https://hszzha96-prog.github.io/cloudbridge/1.0.0/)　·　[离线下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/1.0.0)　·　[玩法与操作](1.0.0/guide.md)
+**[进入游戏，选择版本](https://hszzha96-prog.github.io/cloudbridge/)**　·　[全部下载](https://github.com/hszzha96-prog/cloudbridge/releases)
 
-![云桥战纪的三路浮岛棋盘](v1.webp)
+| 版本 | 玩法 | 入口 |
+| --- | --- | --- |
+| **2.0.0 · 即时对战** | 双桥即时出牌，赢金币、开宝箱、升级英雄。支持 1 对 1 和 2 对 2 房间。 | [开始对战](https://hszzha96-prog.github.io/cloudbridge/2.0.0/) · [下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/2.0.0) · [玩法](2.0.0/guide.md) |
+| **1.0.0 · 回合布阵** | 三路自动战斗，每回合选牌、调整站位，最多七回合。支持同屏双人。 | [开始布阵](https://hszzha96-prog.github.io/cloudbridge/1.0.0/) · [下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/1.0.0) · [玩法](1.0.0/guide.md) |
 
-从 20 名英雄中挑选阵容，在三座云桥上交锋。每回合布阵后自动战斗，下一回合从随机祝福中选一项。先拆掉对方两座塔即可取胜。支持三档人机难度和同屏双人。
+[![云桥战纪 2.0.0 双桥战场](v2.webp)](https://hszzha96-prog.github.io/cloudbridge/2.0.0/)
 
-## 运行
+## 离线和联机
 
-浏览器直接打开 `1.0.0/index.html` 或下载的 HTML 即可游玩。进度存放在当前浏览器，清除站点数据会删除存档。
+- **离线游玩**　下载对应 Release 中的 HTML，用浏览器打开即可。两个版本的进度独立保存。
+- **局域网对战**　网页版可添加电脑。真人对战请由房主下载 [2.0.0 联机包](https://github.com/hszzha96-prog/cloudbridge/releases/download/2.0.0/Cloudbridge-2.0.0-LAN.zip)，完整解压后，在目录中运行 `node realtime/server.mjs --lan`。Mac 也可以双击 `启动联机.command`。朋友接入同一可信局域网，打开房主分享的链接即可加入。
+- **保留进度**　进度由浏览器在本地保存。2.0.0 切换设备、浏览器或网址前，先点大厅右上角的存档按钮导出 JSON，再从新入口导入。没有云端同步。
 
-如需从源码构建，在仓库根目录用 Node.js 18 或更新版本执行以下命令。
+## 从源码运行
+
+需要 Node.js 18 或更新版本。在项目根目录执行以下命令。
 
 ```sh
 npm install
 npm test
-node build.mjs
+npm run build
 ```
 
-生成的 `云桥战纪.html` 与网页目录中的 `1.0.0/index.html` 对应。使用的 Three.js 许可见 [vendor/three-LICENSE.txt](vendor/three-LICENSE.txt)。
+- `src/` 和 `realtime/src/` 分别存放回合版和即时版源码，构建后生成两个独立的 HTML 文件。
+- `pages.mjs` 同时生成 GitHub Pages 版本。静态网页使用本机房间，局域网服务使用独立文件。运行 `npm start` 启动联机服务。
+- 首版可单独检出标签 `1.0.0`。标签 `2.0.0` 保留两个版本和选择页。Three.js 许可见 [vendor/three-LICENSE.txt](vendor/three-LICENSE.txt)。

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>云桥战纪 · 即时对战</title>
+<style>/*CSS*/</style></head>
+<body>
+<img hidden id="faces" src="@portraits@"><img hidden id="boardImage" src="@field@">
+<div id="scene"></div><div id="clouds"></div>
+<div id="game">
+ <main id="main"></main>
+ <section id="fight" hidden>
+   <canvas id="field"></canvas><canvas id="overlay"></canvas>
+   <div id="hud"></div><div id="palm"></div><div id="ghost"></div>
+ </section>
+ <aside id="sheet"></aside><div role="status" id="toast"></div>
+</div>
+<input type="file" id="file" hidden accept=".json,application/json">
+<noscript>请启用 JavaScript 再开始游戏。</noscript>
+<!--LICENSE--><script>/*JS*/</script>
+</body></html>
