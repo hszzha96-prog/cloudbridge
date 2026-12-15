@@ -182,9 +182,22 @@ function pieces(dt){
      a={obj,u,t0:t,x:u.x,z:u.z,flash:0,hit:0}
      actors.set(u.uid,a)
    }
+   // Blend positions between public-room snapshots without delaying input or hits.
+   if(fight.network&&m.frame!=null){
+     if(a.u!==u){
+       a.fromX=a.x;a.fromZ=a.z;a.moveAt=t
+       a.blend=Math.min(.25,Math.max(.05,(m.frame-(a.lastFrame??m.frame-3))*.05))
+       a.lastFrame=m.frame
+     }
+     if(a.blend){
+       const k=Math.min(1,(t-a.moveAt+dt)/a.blend)
+       a.x=a.fromX+(u.x-a.fromX)*k;a.z=a.fromZ+(u.z-a.fromZ)*k
+     }
+   }else{
+     const k=Math.min(1,dt*26)
+     a.x+=(u.x-a.x)*k;a.z+=(u.z-a.z)*k
+   }
    a.u=u
-   const k=Math.min(1,dt*26)
-   a.x+=(u.x-a.x)*k;a.z+=(u.z-a.z)*k
  }
  for(const e of m.events)if(e.seq>lastSeq){handleEvent(e);lastSeq=e.seq}
  const c=ctx

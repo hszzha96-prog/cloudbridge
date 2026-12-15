@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs && node realtime/build.mjs && node pages.mjs",
-    "test": "node --test tests/*.test.mjs realtime/tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs realtime/tests/*.test.mjs realtime/online/*.test.mjs",
     "start": "node realtime/server.mjs --lan --open"
   },
   "dependencies": {

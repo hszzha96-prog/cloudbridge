@@ -145,20 +145,37 @@ function difficulty(){
  popup('difficulty','人机难度',`<p>胜利可获得基础赏金，每击破一座塔再加 15 金币。</p><div class="opts">${diffNames.map((name,i)=>btn('difficulty:'+i,name+coin(P.rewards[i]),'minor '+(i===p.difficulty?'on':''))).join('')}</div>`)
 }
 function roomMenu(){
- popup('roomsDialog','对战房间',`<div class="roomBanner">${art(8,98)}<div><h3>${net.enabled?'局域网对战':'本机对战'}</h3><p>${net.enabled?'好友可以用房间号或邀请链接加入。':'可添加电脑。邀请真人请使用联机入口。'}</p></div></div>
+ const mode=net.online?'在线对战':net.enabled?'局域网对战':'本机对战'
+ const hint=net.online?'建房后发送邀请链接，好友点开就能加入。':net.enabled?'同一局域网的好友可以用房间号或链接加入。':'可添加电脑。邀请真人请使用联机入口。'
+ popup('roomsDialog','对战房间',`<div class="roomBanner">${art(8,98)}<div><h3>${mode}</h3><p>${hint}</p></div></div>
  <div class="row">${btn('size:2','1 对 1','chip on')}${btn('size:4','2 对 2','chip')}</div>
  <h3>电脑难度</h3><div class="row">${diffNames.map((v,i)=>btn('botlevel:'+i,v,'chip '+(i===p.difficulty?'on':''))).join('')}</div>
- <div class="row roomgo">${btn('join',net.enabled?'加入房间':'如何联机','blue')}${btn('create','创建房间','gold')}</div>`)
+ <div class="row roomgo">${btn('join',net.enabled?'加入房间':'如何联机','blue')}${btn('create','创建房间','gold')}</div>
+ ${net.online?btn('localRoom','只和电脑玩，创建本机房间','textBtn'):''}`)
 }
-function join(){
+function join(invited=false){
  if(!net.enabled){
   popup('guide','邀请好友联机',`<div class="instructions"><p>1. 在游戏目录里双击 <b>启动联机.command</b>，保留打开的终端窗口。</p><p>2. 在新打开的游戏中创建房间，复制邀请链接。让同一局域网的好友打开链接，点「加入房间」。</p><p>3. 从离线版切换时可先导出存档，再在联机页面导入。</p></div><div class="row">${btn('rooms','返回房间','minor')}${btn('export','导出存档','gold')}</div>`,'rooms')
   return
  }
- popup('join','加入对战房间',`<p>当前玩家　<b>${esc(p.name)}</b></p><label class="fieldLabel">房间号<input id="code" inputmode="numeric" autocomplete="off" placeholder="六位数字" maxlength="6" value="${net.invite}"></label>
- <select id="preferred"><option value="">自动选择空位</option><option value="1">红队 · 一席</option><option value="2">蓝队 · 二席</option><option value="3">红队 · 二席</option></select>
- <p>加入后即为准备就绪。请在房主的联机网址内加入。</p>
- ${btn('joinNow','加入房间','gold')}`)
+ const onlineInvite=invited&&net.online
+ const size=onlineInvite?net.inviteSize:null
+ const mode=size===2?'1 对 1':size===4?'2 对 2':'在线对战'
+ const entry=onlineInvite?`<div class="roomBanner">${art(8,98)}<div><h3>${mode} · 房间号</h3><input aria-label="房间号" readonly id="code" value="${esc(net.invite)}"></div></div>`:
+  `<label class="fieldLabel">房间号<input id="code" inputmode="numeric" autocomplete="off" placeholder="六位数字" maxlength="6" value="${invited?esc(net.invite):''}"></label>`
+ const extra=size===2?'':'<option value="2">苍蓝队 · 二席（2 对 2）</option><option value="3">赤焰队 · 二席（2 对 2）</option>'
+ popup('join',onlineInvite?'收到对战邀请':'加入对战房间',`${entry}
+ <label class="fieldLabel">座位<select id="preferred"><option value="">自动选择空位</option><option value="1">赤焰队 · 一席</option>${extra}</select></label>
+ <p>以 <b>${esc(p.name)}</b> 的身份加入，等待房主开战。</p>
+ ${btn('joinNow','加入房间','gold')}`,invited?'dismiss':'rooms')
+}
+function invitePanel(state,host){
+ if(localRoom)return net.online?'<p>本机练习房只可添加电脑。邀请好友请创建在线房间。</p>':'<p>本机模式 · 邀请真人请用「启动联机.command」打开游戏。</p>'
+ const full=state.players.every(Boolean)
+ const tip=!full?'为好友留出空位，把邀请链接发给他们。':host&&state.players.some(u=>u.bot)?'席位已满。还想邀请好友？移除一名电脑即可。':'席位已满，准备开战。'
+ const share=net.online&&navigator.share?btn('share','分享','minor small'):''
+ return `${net.online?`<p class="inviteTip">${tip}</p>`:''}
+ <div class="share"><input id="inviteURL" aria-label="邀请链接" readonly value="${esc(state.url)}">${btn('copy',net.online?'复制邀请链接':'复制邀请','minor small')}${share}</div>`
 }
 function waiting(){
  const state=localRoom||net.state
@@ -170,7 +187,7 @@ function waiting(){
  }
  return `<section class="page waiting"><div class="heading row"><h2>${state.size/2} 对 ${state.size/2} · ${localRoom?'本机房间':'房间 '+state.code}</h2>${btn('exitroom',host?'解散房间':'退出房间','minor')}</div>
  <div class="teams">${[0,1].map(side=>`<div class="line side${side}"><h3>${side?'赤焰队':'苍蓝队'}</h3>${entry(side)}${state.size===4?entry(side+2):''}</div>`).join('')}</div>
- ${localRoom?'<p>本机模式 · 邀请真人请用「启动联机.command」打开游戏。</p>':`<div class="share"><input id="inviteURL" readonly value="${esc(state.url)}">${btn('copy','复制邀请','minor small')}</div>`}
+ ${invitePanel(state,host)}
  <div class="row">${host?(!state.players.every(Boolean)?btn('fill','电脑补齐','blue'):'')+btn('startRoom','开始对战','gold'):'等待房主开始对战'}</div></section>`
 }
 function onState(state){
@@ -190,16 +207,38 @@ async function setBot(i,add){
  if(localRoom){localRoom.players[i]=add?P.computer(i,localRoom.difficulty):null;render()}
  else await net.bot(i,add)
 }
+async function inviteFriend(share){
+ const input=$('inviteURL')
+ if(!input||!input.value)throw Error('房间已关闭')
+ const url=input.value
+ if(share&&navigator.share){
+  try{
+   await navigator.share({title:'云桥战纪 · 对战邀请',text:'来云桥战纪和我对战吧！',url})
+   return
+  }catch(e){if(e.name==='AbortError')return}
+ }
+ try{await navigator.clipboard.writeText(url)}
+ catch{
+  const current=$('inviteURL')
+  if(!current||current.value!==url)return
+  current.focus();current.select();current.setSelectionRange(0,url.length)
+  let copied=false
+  try{copied=document.execCommand('copy')}catch{}
+  if(!copied){toast('请手动复制已选中的邀请链接',4000);return}
+ }
+ toast('已复制邀请链接')
+}
 async function roomAction(a,i){
- if(a==='create'){
+ if(a==='create'||a==='localRoom'){
   const size=Number($('sheet').querySelector('[data-a^="size:"].on').dataset.a.split(':')[1])
   const d=Number($('sheet').querySelector('[data-a^="botlevel:"].on').dataset.a.split(':')[1])
-  if(net.enabled)await net.create(P.lineup(p),size,d)
+  if(a==='create'&&net.enabled)await net.create(P.lineup(p),size,d)
   else{localRoom={size,seat:0,difficulty:d,players:[P.lineup(p),...Array(size-1).fill(null)]};nav('waiting')}
  }
  if(a==='joinNow'){
-  if(!/^\d{6}$/.test($('code').value.trim()))throw Error('请输入六位房间号')
-  await net.join(P.lineup(p),$('code').value,$('preferred').value?Number($('preferred').value):undefined)
+  const code=$('code').value.trim()
+  if(!/^\d{6}$/.test(code))throw Error('请输入六位房间号')
+  await net.join(P.lineup(p),code,$('preferred').value?Number($('preferred').value):undefined)
  }
  if(a==='exitroom'){
   if(localRoom){localRoom=null;nav('home')}else await net.leave()
@@ -214,10 +253,7 @@ async function roomAction(a,i){
   if(localRoom){const r=localRoom;localRoom=null;localMatch(r.players,r.difficulty)}
   else await net.start()
  }
- if(a==='copy'){
-  const input=$('inviteURL')
-  try{await navigator.clipboard.writeText(input.value);toast('已复制邀请链接')}catch{input.select();toast(document.execCommand('copy')?'已复制邀请链接':'请复制已选中的网址')}
- }
+ if(a==='copy'||a==='share')await inviteFriend(a==='share')
 }
 
 function localMatch(players,d){
@@ -368,10 +404,23 @@ async function action(code){
 }
 async function handle(code){
  if(!code||busy)return
- const guarded=['joinNow','create','startRoom','add','remove','fill','exitroom','yesquit','home','again','loot'].includes(code.split(':')[0])
- try{if(guarded)busy=true;await action(code)}
- catch(e){toast(e.message||'请稍后再试')}
- finally{if(guarded)busy=false}
+ const a=code.split(':')[0]
+ const guarded=['joinNow','create','startRoom','add','remove','fill','exitroom','yesquit','home','again','loot'].includes(a)
+ const label=net.enabled&&!localRoom&&({joinNow:'正在加入…',create:'正在建房…',startRoom:'准备开战…',fill:'正在补齐…',exitroom:'正在退出…'})[a]
+ const button=label&&document.querySelector('[data-a="'+a+'"]')
+ const previous=button&&button.textContent
+ try{
+  if(guarded)busy=true
+  if(button){button.textContent=label;button.disabled=true;button.setAttribute('aria-busy','true')}
+  await action(code)
+ }
+ catch(e){toast(e.message||'请稍后再试',guarded?3900:2150)}
+ finally{
+  if(guarded)busy=false
+  if(button&&button.isConnected){
+   button.textContent=previous;button.disabled=false;button.removeAttribute('aria-busy')
+  }
+ }
 }
 function back(){
  if(hasPopup())handle($('sheet').querySelector('.x')?.dataset.a)
@@ -386,6 +435,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
  if(e.key==='Escape'){back();return}
+ if(e.key==='Enter'&&e.target.id==='code'&&!e.isComposing){e.preventDefault();handle('joinNow');return}
  if(e.target.matches('input,select'))return
  if(e.code==='Space'&&battle&&!battle.network&&!battle.settled){e.preventDefault();if(pause)handle('resume');else handle('pause');return}
  if(hasPopup())return
@@ -394,13 +444,28 @@ document.addEventListener('keydown',e=>{
 })
 window.addEventListener('resize',resize)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&battle&&!battle.network&&!battle.settled&&!pause)pauseLocal()})
-window.addEventListener('storage',e=>{if(e.key===P.KEY&&!battle&&page!=='waiting'){updateStorage();dismiss();render(true)}})
+window.addEventListener('storage',e=>{
+ if(e.key!==P.KEY||battle||page==='waiting')return
+ updateStorage()
+ if($('sheet').matches('.roomsDialog,.join'))return
+ dismiss();render(true)
+})
 async function init(){
  document.documentElement.style.setProperty('--faces','url("'+$('faces').src+'")')
  if(storage)try{if(!localStorage.getItem(P.KEY))commit()}catch{storage=false}
  resize();render()
- await net.restore()
- if(net.invite&&!net.state)join()
+ // Reclaim only an existing seat on reload. Opening an invitation never claims one.
+ busy=true
+ try{await net.restore()}finally{busy=false}
+ if(net.invite){
+  if(!net.state)join(true)
+  // Keep the code in the dialog, not in the URL used by refresh or bookmarks.
+  try{
+   const url=new URL(location.href)
+   url.searchParams.delete('room');url.searchParams.delete('size')
+   window.history.replaceState(window.history.state,'',url)
+  }catch{}
+ }
  if(!storage)toast('本地存储不可用，请导出存档',4000)
 }
 init().catch(e=>toast(e.message))
