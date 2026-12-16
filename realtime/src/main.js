@@ -4,6 +4,7 @@ import {createNet} from './net.js'
 import {createSound} from './sound.js'
 import {createMatch,deploy,tick,forfeit} from './engine.js'
 import {arena} from './play.js'
+import {showHero} from './preview.js'
 import {$,esc,I,art,face,btn,card,coin,diffNames,timeLabel,dateLabel,logo,popup,dismiss,toast,hasPopup} from './ui.js'
 let p,storage=true
 try{p=P.load()}catch{p=P.fresh();storage=false}
@@ -43,16 +44,24 @@ const sections=[['store','商店',0],['deck','英雄',1],['home','对战',2],['b
 function foot(){
  return `<footer><div class="dock">${sections.map(([path,label,icon])=>btn('nav:'+path,art(icon,path==='home'?91:69)+'<b>'+label+'</b>'+(path==='box'&&p.daily!==P.today()?'<sup>免费</sup>':''),'tab '+(page===path?'active':'')+' '+path)).join('')}</div></footer>`
 }
+function questPanel(){
+ const list=P.quests(p)
+ return `<aside class="quests"><h3>${art(9,40)}每日任务<small>${list.filter(q=>q.done).length} / 3</small></h3>
+ ${list.map(q=>`<div class="quest ${q.done?'done':''}"><div><b>${q.text}</b><span class="qbar"><i style="width:${100*q.progress/q.goal}%"></i></span></div>
+ <em>${q.done?'已完成':q.progress+' / '+q.goal}</em>${coin(q.gold)}</div>`).join('')}
+ <p>结算时自动领取，次日刷新</p></aside>`
+}
 function home(){
- return `${logo}<div class="launch"><div class="chooseDiff">${btn('prev',I('left',20),'','降低难度')}${btn('diff','人机 · '+diffNames[p.difficulty],'diff')}${btn('next',I('left',20),'reverse','提高难度')}</div>
+ const a=P.arenas[p.arena]
+ return `${logo}${questPanel()}<div class="launch">${btn('arenas','<i class="arenaDot a'+p.arena+'"></i>竞技场 · '+a.name+I('down',18),'arenaPick')}<div class="chooseDiff">${btn('prev',I('left',20),'','降低难度')}${btn('diff','人机 · '+diffNames[p.difficulty],'diff')}${btn('next',I('left',20),'reverse','提高难度')}</div>
  <div class="actions">${btn('start',I('fight',39)+'开始对战','gold quick')}${btn('rooms',art(8,58)+'对战房间','blue rooms')}</div></div>`
 }
-const tierFilter=()=>`<div class="filters">${['全部',...rarity].map((s,i)=>btn('tier:'+(i-1),s,'chip '+(filter===i-1?'on':''))).join('')}</div>`
+const tierFilter=()=>`<div class="filters">${['全部',...rarity,'法术'].map((s,i)=>btn('tier:'+(i-1),s,'chip '+(filter===i-1?'on':''))).join('')}</div>`
 function collection(store){
- const list=cards.filter(c=>(filter<0||c.rank===filter)&&(!store||!p.levels[c.id]))
+ const list=cards.filter(c=>(filter<0||(filter===4?c.spell:c.rank===filter))&&(!store||!p.levels[c.id]))
  const owned=p.levels.filter(Boolean).length
  const head=store?'英雄商店':'英雄收藏'
- return `<section class="page collection"><div class="row heading"><h2>${head}</h2><span>已收集 ${owned} / 20</span>${tierFilter()}</div>
+ return `<section class="page collection"><div class="row heading"><h2>${head}</h2><span>已收集 ${owned} / ${cards.length}</span>${tierFilter()}</div>
  ${store?'':`<div class="lineup"><div class="lineTitle"><b>出战卡组</b><small>前四张为起手牌</small></div><div class="chosen">${p.deck.map((id,i)=>btn('hero:'+id,face(id)+'<small>'+(i+1)+'</small>','mini r'+cards[id].rank,cards[id].name)).join('')}</div></div>`}
  <div id="grid" class="gallery">${list.map(c=>`<div class="entry">${card(c.id,p.levels[c.id],'hero:'+c.id,store?'sale':'',p.deck.includes(c.id)?'出战':'')}
  ${store?btn('hero:'+c.id,coin(P.prices[c.rank]),'tagprice'):p.levels[c.id]?btn('hero:'+c.id,p.levels[c.id]===10?'已满级':'培养','minor small'):btn('hero:'+c.id,'去解锁','minor small')}</div>`).join('')||'<p class="empty">这里的英雄已全部收集</p>'}</div></section>`
@@ -83,11 +92,16 @@ function syncView(){commit();dismiss();render(true)}
 function hero(id){
  const c=cards[id],lv=p.levels[id],on=p.deck.includes(id),price=P.prices[c.rank],rate=1+.08*Math.max(0,lv-1)
  const next=lv<10&&lv>0
- popup('details','英雄详情',`<div class="detailsBody r${c.rank}"><div class="bighead">${face(id)}</div><div><h3>${c.name}</h3><strong>${rarity[c.rank]}　·　${c.role}　·　${c.cost} 能量</strong>
- <div class="lv">${lv?'Lv. '+lv:'未解锁'} ${on?' · 已出战':''}</div></div></div>
- <div class="numbers"><span>生命 <b>${Math.round(c.hp*rate)+(id===5?40:0)}</b></span><span>攻击 <b>${Math.round(c.atk*rate)}</b></span><span>间隔 <b>${c.cd}s</b></span></div>
+ const power=Math.round(c.atk*rate)
+ const numbers=c.spell?`<span>范围 <b>${c.range}</b></span>${id===28?'<span>攻击 <b>+35%</b></span><span>持续 <b>6s</b></span>':
+   id===27?`<span>每跳治疗 <b>${power}</b></span><span>持续 <b>4s</b></span>`:`<span>伤害 <b>${power}</b></span><span>对塔 <b>${Math.round(power*(id===25?.35:1))}</b></span>`}`:
+   `<span>生命 <b>${Math.round(c.hp*rate)+(id===5?40:0)}${c.count>1?' ×'+c.count:''}</b></span><span>攻击 <b>${power}</b></span><span>间隔 <b>${c.cd}s</b></span>`
+ popup('details',c.spell?'法术详情':'英雄详情',`<div class="detailsBody r${c.rank}"><div class="bighead">${face(id)}</div><div><h3>${c.name}</h3><strong>${rarity[c.rank]}　·　${c.role}　·　${c.cost} 能量</strong>
+ <div class="lv">${lv?'Lv. '+lv:'未解锁'} ${on?' · 已出战':''}</div></div>${c.spell?'':'<div class="stage" id="stage" aria-hidden="true"></div>'}</div>
+ <div class="numbers">${numbers}</div>
  <div class="ability"><b>${c.skill}</b>　${c.desc}</div>
- <p>${next?'升级可增加 8% 基础攻击与生命':!lv?'购买即可永久解锁这名英雄':'已达到最高等级'}</p><div class="row">${lv?btn('equip:'+id,on?'调整顺序':'加入卡组','blue')+(next?btn('up:'+id,coin(P.upgradeCost(lv))+' 升级','gold'):''):btn('buy:'+id,coin(price)+' 确认解锁','gold')}</div>`)
+ <p>${next?(c.spell?'升级可增加 8% 法术数值':'升级可增加 8% 基础攻击与生命'):!lv?(c.spell?'购买即可永久解锁这张法术':'购买即可永久解锁这名英雄'):'已达到最高等级'}</p><div class="row">${lv?btn('equip:'+id,on?'调整顺序':'加入卡组','blue')+(next?btn('up:'+id,coin(P.upgradeCost(lv))+' 升级','gold'):''):btn('buy:'+id,coin(price)+' 确认解锁','gold')}</div>`,'dismiss',c.spell?'':'wide')
+ if($('stage'))showHero($('stage'),id)
 }
 function swap(id){
  const on=p.deck.includes(id)
@@ -109,7 +123,7 @@ function reveal(r){
 }
 function profile(){
  popup('profile','玩家档案',`<label class="fieldLabel">昵称<input id="name" maxlength="12" value="${esc(p.name)}"></label>
- <h3>选择已解锁英雄作为头像</h3><div class="avatarList">${cards.filter(c=>p.levels[c.id]).map(c=>btn('avatar:'+c.id,face(c.id),'mini r'+c.rank+(p.avatar===c.id?' selected':''),c.name)).join('')}</div>
+ <h3>选择已解锁英雄作为头像</h3><div class="avatarList">${cards.filter(c=>p.levels[c.id]&&!c.spell).map(c=>btn('avatar:'+c.id,face(c.id),'mini r'+c.rank+(p.avatar===c.id?' selected':''),c.name)).join('')}</div>
  ${btn('applyname','保存档案','gold')}`)
 }
 function saves(){
@@ -136,7 +150,9 @@ $('file').onchange=async e=>{
 function settings(){
  popup('settings','设置与玩法',`<div class="instructions">
  <h3>守住主塔，随时出牌</h3><p>你在下方。点一张手牌，再点河流下方的草地。也可以直接拖放。英雄会自动过桥作战，每次出牌都会从 8 张卡组中补一张新牌。</p>
- <h3>争夺两座桥</h3><p>能量持续恢复，上限 10。每局 90 秒，最后 30 秒双倍回能。先击破敌方主塔获胜。时间到先比剩余塔数，再比总耐久。</p>
+ <h3>争夺两座桥</h3><p>能量持续恢复，上限 10。每局 90 秒，最后 30 秒双倍回能。先击破敌方主塔获胜。时间到时塔数更多的一方获胜；塔数相同进入 60 秒加时赛，三倍回能，先拆掉一座塔就赢。</p>
+ <h3>法术卡</h3><p>法术卡紫色边框，可以放在战场任意位置，包括敌方半场。流星砸塔、冰封定身、泉水回血、战鼓加速，留着关键时刻用。</p>
+ <h3>竞技场与每日任务</h3><p>奖杯达到 100 / 200 / 300 解锁霜晶雪港、熔岩火港、星夜樱港，在大厅切换。每天三个任务，完成后结算时自动发金币。</p>
  <h3>获得金币，培养英雄</h3><p>击败人机可得 100 / 150 / 210 金币，每多拆一座塔另加 15。升级、解锁和抽宝箱仅消耗游戏金币。点击左上角头像可以改名。</p>
  <p>数字 1–4 选牌　·　空格暂停单机战斗　·　M 声音</p></div>
  <div class="row">${btn('music',I(volume?'sound':'mute')+(volume?'声音已开':'声音已关'),'minor')}${btn('save','存档管理','blue')}</div>`,'dismiss','wide')
@@ -232,13 +248,13 @@ async function roomAction(a,i){
  if(a==='create'||a==='localRoom'){
   const size=Number($('sheet').querySelector('[data-a^="size:"].on').dataset.a.split(':')[1])
   const d=Number($('sheet').querySelector('[data-a^="botlevel:"].on').dataset.a.split(':')[1])
-  if(a==='create'&&net.enabled)await net.create(P.lineup(p),size,d)
+  if(a==='create'&&net.enabled)await compat(()=>net.create(roomLineup(),size,d))
   else{localRoom={size,seat:0,difficulty:d,players:[P.lineup(p),...Array(size-1).fill(null)]};nav('waiting')}
  }
  if(a==='joinNow'){
   const code=$('code').value.trim()
   if(!/^\d{6}$/.test(code))throw Error('请输入六位房间号')
-  await net.join(P.lineup(p),code,$('preferred').value?Number($('preferred').value):undefined)
+  await compat(()=>net.join(roomLineup(),code,$('preferred').value?Number($('preferred').value):undefined))
  }
  if(a==='exitroom'){
   if(localRoom){localRoom=null;nav('home')}else await net.leave()
@@ -256,6 +272,26 @@ async function roomAction(a,i){
  if(a==='copy'||a==='share')await inviteFriend(a==='share')
 }
 
+// A 2.0 room service knows only the first 20 heroes. Send a lineup it accepts and
+// explain the refusal when the deck holds newer cards.
+function roomLineup(){
+ const l=P.lineup(p)
+ if(net.online&&P.legacy(p))l.levels=l.levels.slice(0,20)
+ return l
+}
+async function compat(go){
+ try{return await go()}
+ catch(e){
+  if(net.online&&!P.legacy(p)&&/英雄|头像|等级/.test(e.message||''))throw Error('在线房间服务尚未升级到 2.1，暂不认识新英雄和法术。请先把它们移出卡组（头像也换成老英雄），或改用本机房间')
+  throw e
+ }
+}
+function arenaMenu(){
+ popup('arenaMenu','选择竞技场',`<p>奖杯越多，解锁的竞技场越多。只改变场景外观，不影响对战规则。</p><div class="arenaGrid">${P.arenas.map((a,i)=>{
+  const open=P.arenaOpen(p,i)
+  return btn(open?'arena:'+i:'dismiss',`<i class="arenaArt a${i}"></i><b>${a.name}</b><small>${open?a.desc:art(3,24)+' '+a.cups+' 奖杯解锁'}</small>`,'arenaCard'+(p.arena===i?' on':'')+(open?'':' shut'))
+ }).join('')}</div>`,'dismiss','wide')
+}
 function localMatch(players,d){
  const match=createMatch(players,d,Math.random()*4294967296>>>0)
  enterBattle(match,0,uid(),false,d,players)
@@ -265,7 +301,7 @@ function enterBattle(m,seat,id,network,d,roster){
  dismiss();$('toast').className=''
  page='battle';document.body.dataset.page=page
  $('main').innerHTML='';$('fight').hidden=false
- battle={m,seat,id,network,d,roster}
+ battle={m,seat,id,network,d,roster,theme:p.arena}
  pause=false;doneAt=0;elapsed=0;lastTick=performance.now()
  arena.volume(volume);arena.start(battle,drop,play)
  resize()
@@ -315,6 +351,7 @@ function settle(quit=false){
  popup('result',won?'云桥大捷':r.result?'势均力敌':'惜败云桥',`${art(won?3:2,124)}
  <p>${quit?'已认输':timeLabel(r.seconds)+' · 击破 '+r.breaks+' 座塔'}　对手　${esc(r.rival)}</p>
  <div class="prize">${art(10,68)} +${r.gold} 金币 ${won?'　'+art(3,43)+' +'+[12,20,30][d]:''}</div>
+ ${r.quest?`<div class="prize questPrize">${art(9,44)} 每日任务完成 +${r.quest} 金币</div>`:''}
  <p>当前金币 ${p.coins}　·　${storage?'进度已保存':'请导出存档'}</p>
  <div class="row">${btn('home','返回大厅','minor')}${btn('loot','去开宝箱','blue')}${network?'':btn('again','再来一局','gold')}</div>`,null,'wide')
 }
@@ -386,6 +423,8 @@ async function action(code){
    play('select');syncView();return
  }
  if(a==='diff'){difficulty();return}
+ if(a==='arenas'){arenaMenu();return}
+ if(a==='arena'){if(P.arenaOpen(p,i)){p.arena=i;play('select');syncView()}return}
  if(a==='start'){quick();return}
  if(a==='tier'){filter=i;render();return}
  if(a==='hero'){play('open');hero(i);return}
@@ -452,6 +491,7 @@ window.addEventListener('storage',e=>{
 })
 async function init(){
  document.documentElement.style.setProperty('--faces','url("'+$('faces').src+'")')
+ document.documentElement.style.setProperty('--faces2','url("'+$('faces2').src+'")')
  if(storage)try{if(!localStorage.getItem(P.KEY))commit()}catch{storage=false}
  resize();render()
  // Reclaim only an existing seat on reload. Opening an invitation never claims one.

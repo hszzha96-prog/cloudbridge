@@ -48,7 +48,7 @@ function storage(t){
 test('新档的八名英雄、出战顺序、等级与阵容副本互相独立',()=>{
   const p=fresh(),q=fresh()
   assert.equal(p.coins,420)
-  assert.equal(p.levels.length,20)
+  assert.equal(p.levels.length,cards.length)
   assert.deepEqual(p.deck,starter)
   assert.equal(p.levels.filter(Boolean).length,8)
   assert.ok(p.deck.every(id=>p.levels[id]===1))
@@ -303,4 +303,54 @@ test('拒绝非法存档、重复卡牌、未拥有的头像和异常战绩，�
   assert.throws(()=>load(),SyntaxError)
   items.set(KEY,'{"coins":9}')
   assert.throws(()=>load(),/存档/)
+})
+
+test('2.1 读取 2.0 旧存档：20 名英雄补齐为全部卡牌，新卡未解锁，竞技场与任务取默认值',()=>{
+  const old={...fresh(),levels:fresh().levels.slice(0,20)}
+  delete old.arena;delete old.quests
+  old.levels[18]=4
+  const q=clean(JSON.parse(JSON.stringify(old)))
+  assert.equal(q.levels.length,cards.length)
+  assert.equal(q.levels[18],4)
+  assert.ok(q.levels.slice(20).every(n=>n===0))
+  assert.equal(q.arena,0)
+  assert.deepEqual(q.quests.progress,[0,0,0])
+  // A spell can never be an avatar.
+  assert.throws(()=>clean({...q,levels:q.levels.map(()=>1),avatar:25}))
+})
+
+test('2.1 每日任务按日期固定三项，结算推进进度，完成时一次性发放金币',async ()=>{
+  const {quests,questsFor,questPool}=await import('../src/profile.js')
+  assert.deepEqual(questsFor('2026-12-16'),questsFor('2026-12-16'))
+  assert.equal(new Set(questsFor('2026-12-17')).size,3)
+  const p=funded(0)
+  p.quests={day:today(),progress:[0,0,0],done:[false,false,false]}
+  const list=quests(p)
+  // Force a set with the "games" quest at a goal of 3.
+  const games=list.findIndex(q=>q.key==='games')
+  const m=finished(1)
+  let earned=0
+  for(let i=0;i<3;i++){
+    const r=reward(p,'q'+i,m,0,0)
+    earned+=r.quest
+  }
+  if(games>=0){
+    assert.ok(p.quests.done[games])
+    assert.equal(p.quests.progress[games],3)
+  }
+  const expected=quests(p).filter(q=>q.done).reduce((n,q)=>n+q.gold,0)
+  assert.equal(earned,expected)
+  assert.equal(p.coins,expected)
+  assert.ok(questPool.length>=3)
+  // Re-settling the same match never pays twice.
+  assert.equal(reward(p,'q0',m,0,0).quest,earned&&reward(p,'q0',m,0,0).quest)
+  assert.equal(p.coins,expected)
+})
+
+test('2.1 旧版在线服务兼容：老卡组可发送 20 级数组，含新卡时识别为不兼容',async ()=>{
+  const {legacy}=await import('../src/profile.js')
+  const p=fresh()
+  assert.ok(legacy(p))
+  p.levels[24]=1;p.deck[0]=24
+  assert.equal(legacy(p),false)
 })

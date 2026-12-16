@@ -72,11 +72,13 @@ test('20 Hz 固定时步，正常 1.35 秒回一点、末 30 秒双倍、回能�
   run(m,27);assert.equal(p.energy,7)
   run(m,60*HZ-27);assert.equal(m.time,60);assert.equal(p.energy,10)
   p.energy=0;run(m,27);assert.equal(p.energy,2)
-  run(m,30*HZ);assert.equal(m.time,90);assert.equal(m.winner,-1)
+  run(m,573);assert.equal(m.time,90);assert.equal(m.done,false);assert.ok(m.overtime)
+  p.energy=0;run(m,9);assert.equal(p.energy,1)
+  run(m,60*HZ);assert.equal(m.time,150);assert.equal(m.winner,-1)
 })
 
 test('所有兵种可穿越各自桥面，绕开塔体并攻击正确的外塔',()=>{
-  for(const c of cards)for(const side of [0,1])for(const lane of [0,1]){
+  for(const c of cards.filter(c=>!c.spell))for(const side of [0,1])for(const lane of [0,1]){
     const m=game([c.id],[c.id])
     const x=lane?2.75:-2.75,z=side?-7.65:7.65
     assert.ok(deploy(m,side,0,x,z))
@@ -213,16 +215,27 @@ test('破浪鲨击破一路后继续推进主塔，主塔激活，结束后不�
 })
 
 test('超时先比存塔数、再比耐久，同帧双主塔倒下则平局，认输按阵营处理',()=>{
-  for(const [hps,winner] of [
-    [[0,420,680,1,1,1],1],[[400,400,680,380,410,680],0],
-    [[420,420,670,415,415,680],-1],[[0,410,0,400,410,0],-1]
+  for(const [hps,winner,overtime] of [
+    [[0,420,680,1,1,1],1,false],[[400,400,680,380,410,680],0,true],
+    [[420,420,670,415,415,680],-1,true],[[0,410,0,400,410,0],-1,false],[[0,420,680,0,410,680],0,true]
   ]){
     const m=game()
     m.frame=HZ*90-1
     hps.forEach((hp,i)=>m.towers[i].hp=hp)
     tick(m)
+    assert.equal(m.overtime,overtime)
+    if(overtime){
+      assert.equal(m.done,false)
+      m.frame=HZ*150-1;tick(m)
+    }
     assert.equal(m.winner,winner)
   }
+  // In overtime the first tower to fall ends the match at once.
+  const sudden=game()
+  sudden.frame=HZ*90-1;tick(sudden)
+  assert.ok(sudden.overtime&&!sudden.done)
+  sudden.towers[1].hp=0;tick(sudden)
+  assert.ok(sudden.done);assert.equal(sudden.winner,1)
   const m=createMatch(Array.from({length:4},()=>player()))
   assert.equal(forfeit(m,2),false)
   assert.ok(forfeit(m,1));assert.equal(m.winner,0)
@@ -251,9 +264,9 @@ test('多档机器人 1v1/2v2 可重放，事件递增、有界，断线切换�
     m.players[0].bot=true;run(m,HZ*5)
     assert.ok(m.events.some(e=>e.type==='spawn'&&e.side===0))
     const copy=JSON.parse(JSON.stringify(m))
-    run(m,HZ*90);run(copy,HZ*90)
+    run(m,HZ*150);run(copy,HZ*150)
     assert.deepEqual(m,copy)
-    assert.ok(m.done&&m.time<=90)
+    assert.ok(m.done&&m.time<=150)
     assert.ok(m.events.length<=55)
     assert.ok(m.events.every((e,i,es)=>!i||es[i-1].seq+1===e.seq))
     for(const u of [...m.units,...m.towers]){
@@ -267,4 +280,75 @@ test('多档机器人 1v1/2v2 可重放，事件递增、有界，断线切换�
       assert.equal(new Set([...p.hand,...p.queue]).size,8)
     }
   }
+})
+
+test('2.1 新英雄：荆棘反弹、鼠群三连、玄甲护盾、墨潮弹射减速、雪豹隐身与冻结',()=>{
+  // Hedgehog thorns return 30% of a melee blow.
+  const thorn=one(0,undefined,0,20)
+  const back=eventHits(thorn.m,thorn.t,thorn.a)[0]
+  assert.equal(back.n,Math.round(thorn.n*.3))
+  // Hamsters arrive three at a time and stay in the chosen lane.
+  const m=game([21])
+  assert.ok(deploy(m,0,0,-2.75,3))
+  assert.equal(m.units.length,3)
+  assert.ok(m.units.every(u=>u.id===21&&u.lane===0&&u.x<0&&u.mini))
+  assert.equal(m.players[0].energy,6-cards[21].cost)
+  // Tortoise shields the lane, and shields soak damage before health.
+  const g=game([23,0])
+  g.players[0].energy=10
+  assert.ok(deploy(g,0,1,2.5,2));assert.ok(deploy(g,0,0,2.8,3))
+  assert.ok(g.units.every(u=>u.shield===85))
+  const knight=g.units[0],before=knight.hp
+  assert.equal(knight.shield,85)
+  // Octopus ink bounces to up to two neighbours and slows them.
+  const {m:o,a,t}=clash(22)
+  o.players[1].energy=10
+  assert.ok(deploy(o,1,1,2.4,-1.3));assert.ok(deploy(o,1,2,3.1,-1.3))
+  tick(o)
+  const splashed=o.units.filter(u=>u.side===1&&u!==t&&u.slow>0)
+  assert.equal(splashed.length,2)
+  assert.ok(t.slow>0)
+  // Snow leopard cannot be targeted while hidden and freezes its first target.
+  const s=clash(24)
+  assert.ok(s.a.hidden>0)
+  s.t.wait=0;s.a.wait=5
+  tick(s.m)
+  assert.equal(eventHits(s.m,s.t,s.a).length,0)
+  s.a.hidden=0;s.a.wait=0;s.a.hit=0
+  tick(s.m)
+  assert.equal(s.t.stun,1.2)
+  assert.equal(knight.hp,before)
+})
+
+test('2.1 法术：全场可放，流星延迟落地且对塔减伤，冰封冻结塔，泉水持续治疗，战鼓加速',()=>{
+  const m=game([25,26,27,28])
+  m.players[0].energy=10
+  assert.equal(deploy(m,0,0,2.75,-8.5),false)
+  assert.ok(deploy(m,0,0,2.75,-4.65))
+  const tower=m.towers[4],hp=tower.hp
+  run(m,11);assert.equal(tower.hp,hp)
+  run(m,2);assert.equal(hp-tower.hp,Math.round(cards[25].atk*.35))
+  assert.equal(m.zones.length,0)
+  // Zones survive a JSON round trip, as room checkpoints do.
+  m.players[0].energy=10
+  assert.ok(deploy(m,0,1,-2.75,-4.65))
+  assert.equal(m.towers[3].stun,undefined)
+  tick(m)
+  assert.equal(m.towers[3].stun,2.4)
+  const copy=JSON.parse(JSON.stringify(m))
+  run(m,40);run(copy,40);assert.deepEqual(m,copy)
+  const h=game([0,27,28])
+  h.players[0].energy=10
+  assert.ok(deploy(h,0,0,2.75,3))
+  const u=h.units[0];u.hp-=100;u.speed=0
+  assert.ok(deploy(h,0,1,2.75,3))
+  run(h,15)
+  assert.equal(u.max-u.hp,100-18*2)
+  run(h,HZ*4)
+  assert.equal(u.hp,u.max)
+  h.players[0].energy=10
+  assert.ok(deploy(h,0,2,2.75,3))
+  tick(h)
+  assert.ok(u.rage>5)
+  assert.equal(h.players[0].cast,2)
 })

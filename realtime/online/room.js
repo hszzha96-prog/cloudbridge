@@ -2,6 +2,7 @@
 // Commit dirty copies via CAS, retry on a newer copy, and discard any failed command.
 import {HZ, createMatch, deploy, tick, forfeit} from '../src/engine.js'
 import {computer} from '../src/profile.js'
+import {cards} from '../src/cards.js'
 
 const FRAME_MS = 1000 / HZ
 const HEARTBEAT = 4000, CHECKPOINT = 1500, IN_BATTLE = 22000
@@ -12,7 +13,7 @@ function check(ok,message,status=400) {
 }
 const randomKey = () => [...crypto.getRandomValues(new Uint8Array(20))]
   .map(n=>n.toString(16).padStart(2,'0')).join('')
-const validID = i => Number.isInteger(i) && i>=0 && i<20
+const validID = i => Number.isInteger(i) && i>=0 && i<cards.length
 const validSeat = (room,i) => Number.isInteger(i) && i>=0 && i<room.seats.length
 
 function profile(p) {
@@ -21,9 +22,12 @@ function profile(p) {
   check(name && validID(p.avatar),'请设置有效的昵称和头像')
   check(Array.isArray(p.deck) && p.deck.length===8 && new Set(p.deck).size===8 &&
     [...p.deck].every(validID),'出战卡组需要八名不同的英雄')
-  check(Array.isArray(p.levels) && p.levels.length===20 &&
+  // 2.0.0 clients send 20 levels; later heroes then default to level 1.
+  check(Array.isArray(p.levels) && p.levels.length>=20 && p.levels.length<=cards.length &&
     [...p.levels].every(n=>Number.isInteger(n) && n>=1 && n<=10),'英雄等级数据无效')
-  return {name,avatar:p.avatar,deck:[...p.deck],levels:[...p.levels],bot:false}
+  check(!cards[p.avatar].spell,'请设置有效的昵称和头像')
+  const levels=[...p.levels,...Array(cards.length-p.levels.length).fill(1)]
+  return {name,avatar:p.avatar,deck:[...p.deck],levels,bot:false}
 }
 
 function occupy(room,i,p,now) {
@@ -186,8 +190,9 @@ export function snapshot(room,seat,url) {
   if(m) {
     const roster=players.map((p,i)=>({...p,side:i%2}))
     const me=m.players[seat]
-    Object.assign(roster[seat],{deck:[...me.deck],levels:[...me.levels],hand:[...me.hand],next:me.next,energy:me.energy})
+    Object.assign(roster[seat],{deck:[...me.deck],levels:[...me.levels],hand:[...me.hand],next:me.next,energy:me.energy,played:me.played||0,cast:me.cast||0})
     match={players:roster,units:m.units.map(u=>({...u})),towers:m.towers.map(t=>({...t})),
+      zones:(m.zones||[]).map(z=>({...z})),overtime:!!m.overtime,
       events:m.events.slice(-18).map(e=>({...e})),time:m.time,frame:m.frame,duration:m.duration,
       done:m.done,winner:m.winner}
   }

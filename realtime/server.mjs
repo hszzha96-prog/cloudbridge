@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {createMatch,deploy,tick,forfeit} from './src/engine.js'
 import {computer} from './src/profile.js'
+import {cards} from './src/cards.js'
 
 const GAME = new URL('../云桥战纪2.html',import.meta.url)
 const LIMIT = 8192, EXPIRE = 15000, ENDED = 75000
@@ -14,7 +15,7 @@ const key=()=>randomBytes(20).toString('hex')
 const check=(ok,reason,status=400)=>{
   if(!ok)throw Object.assign(new Error(reason),{status})
 }
-const validID=n=>Number.isInteger(n)&&n>=0&&n<20
+const validID=n=>Number.isInteger(n)&&n>=0&&n<cards.length
 const validSeat=(n,room)=>Number.isInteger(n)&&n>=0&&n<room.seats.length
 
 function user(profile){
@@ -23,8 +24,9 @@ function user(profile){
   check(name&&validID(profile.avatar),'请设置有效的昵称和头像')
   const {deck,levels}=profile
   check(Array.isArray(deck)&&deck.length===8&&new Set(deck).size===8&&deck.every(validID),'出战卡组需要八名不同的英雄')
-  check(Array.isArray(levels)&&levels.length===20&&levels.every(i=>Number.isInteger(i)&&i>=1&&i<=10),'英雄等级数据无效')
-  return {name,avatar:profile.avatar,deck,levels,bot:false}
+  check(Array.isArray(levels)&&levels.length>=20&&levels.length<=cards.length&&levels.every(i=>Number.isInteger(i)&&i>=1&&i<=10),'英雄等级数据无效')
+  check(!cards[profile.avatar].spell,'请设置有效的昵称和头像')
+  return {name,avatar:profile.avatar,deck,levels:[...levels,...Array(cards.length-levels.length).fill(1)],bot:false}
 }
 
 const localNetwork=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
@@ -49,12 +51,12 @@ function snapshot(room,seat,addresses,port){
   // No queue, AI memory, random seed, profiles or tokens of other players leave the host.
   let view=null
   if(match){
-    const {units,towers,events,time,duration,done,winner}=match
+    const {units,towers,events,time,duration,done,winner,overtime,zones=[]}=match
     const me=match.players[seat]
     const roster=players.map((p,i)=>({...p,side:i%2}))
     const {deck,levels}=room.seats[seat].profile
-    roster[seat]={...roster[seat],deck,levels,hand:me.hand,next:me.next,energy:me.energy}
-    view={players:roster,units,towers,events,time,duration,done,winner}
+    roster[seat]={...roster[seat],deck,levels,hand:me.hand,next:me.next,energy:me.energy,played:me.played||0,cast:me.cast||0}
+    view={players:roster,units,towers,zones,events,time,duration,overtime,done,winner}
   }
   return {id,code,revision,seat,size:players.length,difficulty,url:urls[0],urls,players,match:view,status:view?(view.done?'done':'battle'):'waiting'}
 }
