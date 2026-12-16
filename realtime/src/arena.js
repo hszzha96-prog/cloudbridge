@@ -9,20 +9,65 @@ const heraldry = [
   {shadow:0x8e2747, dark:0xcc2945, mid:0xf74239, light:0xff8b58, gem:0xffd87d}
 ]
 
-export function createArena(scene) {
+// Arena skins recolour the same procedural island. Team colours stay untouched.
+const H=new THREE.Color()
+function hsl(c){const o={};c.getHSL(o);return o}
+export const themes=[
+  {name:'翼泉双港',light:[0xfafcff,0xffdfd5,1.94,0xfff3da,2.05,0xb8e9ff,1.08]},
+  {name:'霜晶雪港',light:[0xeef6ff,0xd5e6ff,2.05,0xf2f8ff,1.9,0xbfe6ff,1.25],weather:'snow',
+    map({h,s,l}){
+      const d=h*360
+      if(d>=60&&d<172)return l<.45?{h:.53,s:.38,l:.22+l*.35}:{h:.57,s:.28,l:.84+l*.14}
+      if(d>=172&&d<205)return {h:.54,s:s*.55,l:Math.min(.95,l*1.12+.06)}
+      if(d>=22&&d<58&&s<.75)return {h:.6,s:s*.28,l:Math.min(.95,l*1.05)}
+      if(d>=230&&d<330&&s<.4)return {h:.6,s:.22,l}
+      return {h,s,l}
+    },
+    tree:c=>H.setHex(c).clone().setHSL(.5,.42,.24+hsl(H.setHex(c)).l*.2)},
+  {name:'熔岩火港',light:[0xffd9c2,0x5a2a26,1.55,0xffb27a,2.3,0xff6a3a,1.4],weather:'ember',
+    map({h,s,l}){
+      const d=h*360
+      if(d>=60&&d<172)return {h:.03,s:.12,l:.07+l*.2}
+      if(d>=172&&d<205)return {h:.03+l*.09,s:1,l:.42+l*.3}
+      if(d>=22&&d<58&&s<.75)return {h:.05,s:s*.7,l:l*.72}
+      if(d>=230&&d<330&&s<.4)return {h:.02,s:.28,l:l*.62}
+      return {h,s,l}
+    },
+    tree:c=>H.setHex(c).clone().setHSL(.07,.35,.16+hsl(H.setHex(c)).l*.18)},
+  {name:'星夜樱港',light:[0xa9b8ff,0x3a2a5a,1.45,0xd6dcff,1.25,0xff9be0,1.3],weather:'petal',
+    map({h,s,l}){
+      const d=h*360
+      if(d>=60&&d<172)return {h:.42,s:s*.7,l:l*.62}
+      if(d>=172&&d<205)return {h:.66,s:.75,l:l*.75}
+      if(d>=22&&d<58&&s<.75)return {h:.74,s:.22,l:l*.86}
+      if(d>=230&&d<330&&s<.4)return {h:.7,s:.3,l:l*.8}
+      if(s>.5&&l>.55)return {h:.92,s:.75,l:.8}
+      return {h,s,l}
+    },
+    tree:c=>H.setHex(c).clone().setHSL(.93,.62,.62+hsl(H.setHex(c)).l*.2)}
+]
+export function createArena(scene,skin=0) {
+  const theme=themes[skin]||themes[0]
   const towers=[[],[]], flags=[], mills=[], drops=[], streams=[], sparks=[]
   const board = new THREE.Group()
-  board.name = '翼泉双港'
+  board.name = theme.name
   scene.add(board)
   let seed=23762
   const rnd=() => ((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)]
   const palette=new Map()
+  let raw=false
   const col=c=>{
     if(typeof c!=='number')return c
-    if(!palette.has(c))palette.set(c,new THREE.Color(c))
-    return palette.get(c)
+    const key=raw||!theme.map?c:c+'~'
+    if(!palette.has(key)){
+      const v=new THREE.Color(c)
+      if(key!==c){const {h,s,l}=theme.map(hsl(v));v.setHSL(h,s,l)}
+      palette.set(key,v)
+    }
+    return palette.get(key)
   }
+  const leafTone=c=>theme.tree?theme.tree(c):c
   const tint=(c,s)=>col(c).clone().multiplyScalar(s)
   const mix=(a,b,k)=>col(a).clone().lerp(col(b),k)
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})
@@ -175,7 +220,7 @@ export function createArena(scene) {
   }
   const leaf=[0x82bb3c,0x7faf32,0xa5d13f,0x59af48,0x51a150]
   function pine(x,z,h){
-    const t=pick([0x38a976,0x4fab57,0x268e69,0x58b950,0x229c78])
+    const t=leafTone(pick([0x38a976,0x4fab57,0x268e69,0x58b950,0x229c78]))
     shadow(x,-.043,z,.46*h,.33*h,.6)
     cone(x,-.13,z,h*.065,h*.038,.6*h,0x744743,6,0x966442)
     const rot=range(0,1)
@@ -197,7 +242,12 @@ export function createArena(scene) {
       stone(x+Math.cos(a)*s*.7,-.108,z+Math.sin(a)*s*.6,s*.6,s*range(.56,1.06),s*.53,tint(p,range(.79,1.28)),5)
     }
   }
-  function crystal(x,z,r,theme) {
+  function crystal(x,z,r,team) {
+    const was=raw;raw=true
+    crystalBody(x,z,r,team)
+    raw=was
+  }
+  function crystalBody(x,z,r,theme) {
     shadow(x,-.044,z,r*1.13,r,.39)
     stone(x,-.102,z,.66*r,.297*r,.57*r,0x6d7771,6)
     for(const [off,h,a] of [[-.175,1,.22],[.23,.63,-.421],[-.383,.43,.64]]){
@@ -287,7 +337,7 @@ export function createArena(scene) {
       if(rnd()<.17)tuft(x+range(-.38,.38),z,.049,0xcfe66a)
     }
     const tiles=[0xead49f,0xeed9a6,0xe7d6a6,0xe8d2a0,0xe8d5a6]
-    const theme=heraldry[direction>0?0:1]
+    const crest=heraldry[direction>0?0:1]
     for(let s of [-1,1]){
       const x=s*2.75
       block(x,-.08,2.96*direction,1.8,.048,3.7,0xb3ac6e,.1)
@@ -315,7 +365,7 @@ export function createArena(scene) {
       // Low team-coloured markers punctuate the otherwise open deployment field.
       for(let k=0;k<6;k++){
         const u=s*4.96,v=direction*(1.93+k*.99)
-        cap(ring(u,-.033,v,.083,4),tint(theme.light,.77))
+        raw=true;cap(ring(u,-.033,v,.083,4),tint(crest.light,.77));raw=false
       }
       // Paved retaining wall along the cliff edge.
       for(let k=0;k<8;k++){
@@ -518,13 +568,20 @@ export function createArena(scene) {
     cone(x,-.091,z,base,base*.952,.094,0x917261,10,0xddbb89)
     cone(x,.003,z,base*.925,base*.9,.018,0xa77f57,10,p.dark)
     out=batch()
+    raw=true
     turret(0,0,p,scale,keep)
+    raw=false
     build(out,group,'琉璃金翎')
+    raw=true
     local(0,0,0,0,()=>pennant(group,keep?direction:Math.sign(x),keep?2.969:2.764,p),scale)
+    raw=false
     out=land
   }
 
-  function windmill(x,z,p,orientation,face){
+  function windmill(...args){
+    raw=true;mill(...args);raw=false
+  }
+  function mill(x,z,p,orientation,face){
     const bearing=1.34
     shadow(x,-.025,z,.956,.714,.38)
     local(x,0,z,orientation,()=>{
@@ -648,5 +705,5 @@ export function createArena(scene) {
     flow.needsUpdate=true
   }
   update(0)
-  return {towers,update}
+  return {towers,update,board,theme}
 }

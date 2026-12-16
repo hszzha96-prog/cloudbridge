@@ -4,7 +4,7 @@
 
 | 版本 | 玩法 | 入口 |
 | --- | --- | --- |
-| **2.0.0 · 即时对战** | 双桥即时出牌，赢金币、开宝箱、升级英雄。分享链接，在线 1 对 1 或 2 对 2。 | [开始对战](https://hszzha96-prog.github.io/cloudbridge/2.0.0/) · [下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/2.0.0) · [玩法](2.0.0/guide.md) |
+| **2.1 · 即时对战** | 双桥即时出牌，25 名英雄与 4 张法术卡，加时赛、四个竞技场主题和每日任务。分享链接，在线 1 对 1 或 2 对 2。 | [开始对战](https://hszzha96-prog.github.io/cloudbridge/2.0.0/) · [下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/2.0.0) · [玩法](2.0.0/guide.md) |
 | **1.0.0 · 回合布阵** | 三路自动战斗，每回合选牌、调整站位，最多七回合。支持同屏双人。 | [开始布阵](https://hszzha96-prog.github.io/cloudbridge/1.0.0/) · [下载](https://github.com/hszzha96-prog/cloudbridge/releases/tag/1.0.0) · [玩法](1.0.0/guide.md) |
 
 [![云桥战纪 2.0.0 双桥战场](v2.webp)](https://hszzha96-prog.github.io/cloudbridge/2.0.0/)

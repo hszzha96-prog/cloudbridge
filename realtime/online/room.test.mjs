@@ -33,7 +33,7 @@ test('建房仅保存必要阵容，拒绝非法房号、阵容、参数和凭�
     assert.throws(()=>createRoom(good,invalid,0),{status:400})
   }
   for(const invalid of [null,{size:3},{difficulty:3},{profile:null},{profile:profile('  ')},
-    {profile:{...profile(),avatar:20}},{profile:{...profile(),deck:Array(8).fill(1)}},
+    {profile:{...profile(),avatar:99}},{profile:{...profile(),avatar:25}},{profile:{...profile(),deck:Array(8).fill(1)}},
     {profile:{...profile(),levels:Array(20).fill(11)}}]) {
     assert.throws(()=>createRoom(invalid===null?null:{...good,...invalid},code,0),{status:400})
   }
@@ -193,13 +193,25 @@ test('无真人在线的失效房间无法复用，正常对局 90 秒时只结�
   const {send,enter,host,room}=session()
   const guest=enter()
   send(start)
-  for(let t=10000;t<=80000;t+=10000) for(const key of [host,guest]) send(poll,key,t)
-  const end=send(poll,guest,92000)
+  for(let t=10000;t<=140000;t+=10000) for(const key of [host,guest]) send(poll,key,t)
+  // Equal towers at 90 seconds lead to a 60-second sudden-death overtime.
+  assert.equal(room().match.overtime,true)
+  const end=send(poll,guest,152000)
   assert.equal(end.dirty,true)
-  assert.equal(end.state.match.time,90)
-  assert.equal(end.state.match.frame,1800)
+  assert.equal(end.state.match.time,150)
+  assert.equal(end.state.match.frame,3000)
   assert.equal(end.state.match.winner,-1)
-  assert.equal(room().ended,90000)
-  assert.equal(send(poll,host,96000).dirty,false)
-  assert.deepEqual(end.state,send(poll,guest,96000).state)
+  assert.equal(room().ended,150000)
+  assert.equal(send(poll,host,156000).dirty,false)
+  assert.deepEqual(end.state,send(poll,guest,156000).state)
+})
+
+test('2.1 房间同时接受 2.0 客户端的 20 级数组，并把新卡默认为 1 级',()=>{
+  const old={...profile('老玩家'),levels:Array(20).fill(3)}
+  const {room}=createRoom({profile:old,size:2,difficulty:1},code,0)
+  const levels=room.seats[0].profile.levels
+  assert.equal(levels.length,29)
+  assert.equal(levels[19],3)
+  assert.equal(levels[24],1)
+  assert.throws(()=>createRoom({profile:{...profile(),deck:[40,26,27,28,0,1,2,3]},size:2,difficulty:1},code,0),{status:400})
 })

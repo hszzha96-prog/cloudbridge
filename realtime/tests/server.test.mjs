@@ -141,14 +141,15 @@ test('真人对局持续自动计时，平局按时间上限结算一次',async 
   const {create,api,advance,join}=await setup(t)
   const a=await create(),b=await join(a.state.code)
   await api('start',a.token)
-  for(let i=0;i<9;i++){
+  for(let i=0;i<15;i++){
     advance(10000)
     await api('poll',a.token)
     await api('poll',b.token)
   }
   const end=(await api('poll',a.token)).state
   assert.equal(end.status,'done')
-  assert.equal(end.match.time,90)
+  assert.equal(end.match.overtime,true)
+  assert.equal(end.match.time,150)
   assert.equal(end.match.winner,-1)
   await api('poll',b.token,{revision:end.revision},204)
 })

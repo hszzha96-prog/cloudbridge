@@ -111,7 +111,13 @@ const palette=[
   [ivory,ivory,0x739de4,0xb56bef,0xffdce6,0x512889],
   [0xff3f31,0xe52536,0x992040,0xffb233,0xffbb58,0x7e0927],
   [0x21d5a2,0x129d8b,0x15597e,0x6df7cc,milk,0x024751],
-  [0xff8422,0xff4c16,0xd42c26,0xffd127,milk,0xc4200d]
+  [0xff8422,0xff4c16,0xd42c26,0xffd127,milk,0xc4200d],
+  // 2.1 · hedgehog, hamster, octopus, tortoise, snow leopard
+  [0xe9c49a,0x8a5a3a,0x2f8a4e,gold,0xfff0d8,0x5a2c0c],
+  [0xf2a24c,0xffe1b8,0x8c5a32,0xd8342a,0xfff3dd,0x2a1a14],
+  [0x9b63e0,0xb989f0,0x23305e,gold,0xc9a3f5,0x12a8a2],
+  [0x9cc46a,0x86b25a,0x217a55,gold,0xeef3cf,0x2e5a2a],
+  [0xeef1f6,0xffffff,0x8f9fbf,0x23b6b0,ivory,0x2b95e6]
 ]
 function flower(h,x,y,z,r,c=ivory){
   for(let i=0;i<5;i++){
@@ -127,7 +133,7 @@ function horn(h,s,base,top,x=.25,y=.25){
 }
 function ears(h,id,c){
   for(const s of pair){
-    if([0,3,7,10,16].includes(id)){
+    if([0,3,7,10,16,24].includes(id)){
       const fox=id===7
       const tip=[7,10].includes(id)?id===7?0x6f2029:0x414469:c
       const tilt=fox?.51:.39
@@ -139,10 +145,11 @@ function ears(h,id,c){
       h.ball(ivory,s*.22,.441,-.033,.15,.47,.138,-s*.31,-.13)
       h.ball(0xff939a,s*.243,.502,.041,.088,.328,.077,-s*.31,-.15)
     }
-    if([2,5,14].includes(id)){
-      const t=id===2?ink:id===14?gold:c
-      h.ball(t,s*.359,.339,-.036,.174,.185,.105)
-      h.ball(id===2?0x574254:0x9f4226,s*.368,.35,.031,.107,.115,.064)
+    if([2,5,14,20,21].includes(id)){
+      const t=id===2?ink:id===14?gold:id===20?0x8a5a3a:c
+      const k=id===21?1.12:id===20?.8:1
+      h.ball(t,s*.359,.339,-.036,.174*k,.185*k,.105)
+      h.ball(id===2?0x574254:id>=20?0xffa3a8:0x9f4226,s*.368,.35,.031,.107*k,.115*k,.064)
     }
     if([4,11,17,18].includes(id)){
       const tilt=id===11?2:1.13
@@ -166,8 +173,21 @@ function face(h,eyes,id){
   const [fur,,,,muzzle,iris]=palette[id]
   const beak=[8,13,15,19].includes(id), round=[1,2,5,9,11,15].includes(id)
   const radius=round?.47:.433
-  h.ball(fur,0,0,0,.515,radius,.444)
-  if([0,1,2,3,4,5,7,10,14,16].includes(id)){
+  if(id===22)h.ball(fur,0,.05,-.02,.52,.52,.47)
+  else h.ball(fur,0,0,0,id===21?.56:.515,radius,.444)
+  if(id===22){
+    for(let i=0;i<9;i++)h.ball(0xc596ff,Math.sin(i*2.1)*.32,.28+Math.cos(i*1.7)*.16,.25+Math.cos(i*2.1)*.12,.045)
+    h.ball(ink,0,-.205,.43,.07,.025,.02)
+  }
+  if(id===20){
+    h.ball(muzzle,0,-.17,.3,.24,.17,.22)
+    h.ball(muzzle,0,-.16,.44,.13,.1,.12)
+    h.ball(ink,0,-.12,.55,.065,.055,.05)
+    h.ball(umber,0,-.235,.45,.05,.014,.012)
+  }
+  if(id===24)for(const [x,y,z] of [[-.2,.3,.28],[.2,.3,.28],[0,.36,.27],[-.34,.12,.24],[.34,.12,.24],[-.1,.25,.36],[.1,.25,.36]])
+    h.ball(0x5b6378,x,y,z,.045,.035,.02)
+  if([0,1,2,3,4,5,7,10,14,16,21,24].includes(id)){
     h.ball(muzzle,0,-.206,.317,.263,.166,.136)
     for(const s of pair) h.ball(muzzle,s*.075,-.152,.407,.122,.09,.073)
     h.ball(id===1||id===16?rose:ink,0,-.092,.488,id===2?.071:.053,.039,.035)
@@ -181,7 +201,7 @@ function face(h,eyes,id){
     h.ball(id===13?night:brass,0,-.161,.433,.087,.064,.073)
     h.rod(c,[0,-.093,.393],[0,-.15,.604],.118,.01,6)
   }
-  if([6,9,11,12,17,18].includes(id)){
+  if([6,9,11,12,17,18,23].includes(id)){
     const dragon=[17,18].includes(id)
     const w=id===12||id===6?.41:dragon?.273:.343
     h.ball(muzzle,0,-.161,.269,w,.216,dragon?.283:.181)
@@ -209,7 +229,9 @@ function face(h,eyes,id){
       h.ring(gold,s*x,y,.43,.195,.033)
       h.ring(brass,s*x,y,.441,.151,.012)
     }
-    if([0,3,4,11,16].includes(id))r=.094
+    if([0,3,4,11,16,21,22].includes(id))r=.094
+    if(id===22){y=.07;r=.112}
+    if(id===23){y=.06;r=.08}
     if([8,19].includes(id))z=.426
     if([11,17,18].includes(id))y=.046
     const a=s*.35
@@ -219,11 +241,11 @@ function face(h,eyes,id){
     eyes.ball(ink,s*x+s*.004,y+r*.12,z+.019,r*.738,r*.924,.048,0,0,a)
     eyes.ball(0xffffff,s*x-r*.212,y+r*.566,z+.062+s*.006,r*.33,r*.33,r*.019+.012)
     eyes.ball(0xffffff,s*x+r*.367,y-r*.58,z+.061-s*.012,r*.148,r*.148,.009)
-    if([0,2,5,7,10,12,13,14,17,18,19].includes(id)){
-      const c=[12,13,14,17,18,19].includes(id)?sun:id===2?ink:umber
+    if([0,2,5,7,10,12,13,14,17,18,19,23,24].includes(id)){
+      const c=[12,13,14,17,18,19].includes(id)?sun:id===2?ink:id===23?ivory:id===24?0x5b6378:umber
       h.ball(c,s*.22,y+.153,id===2 ? .396 : .369,.093,.029,.038,s*.36,-.26,a)
     }
-    if([0,1,3,4,6,7,8,9,11,16].includes(id)){
+    if([0,1,3,4,6,7,8,9,11,16,20,21,22].includes(id)){
       h.ball(id===6?0xff8a66:rose,s*.326,-.098,id===8?.403:.332,.068,.039,.026,s*.04,.13,s*.57)
     }
     if([0,7,10,14].includes(id)){
@@ -381,6 +403,37 @@ function crown(h,id,team){
       h.petal(mint,.007,.26,.199,.139,.456,.086,0,-.815,-.74)
       h.jewel(sun,0,.25,.381,.097)
       break
+    case 20:
+      // Rows of quills sweep back from the brow.
+      for(let row=0;row<4;row++)for(let i=-3;i<=3;i++){
+        const a=i*.36,y=.32-row*.13,z=.12-row*.17
+        h.petal(row%2?0x6b4128:0x8f5a34,Math.sin(a)*(.36+row*.03),y+Math.cos(a)*.08,z,.085,.42,.085,-a*.9,-1.05-row*.25)
+      }
+      for(let i=-2;i<=2;i++)h.ball(sun,Math.sin(i*.4)*.4,.62-Math.abs(i)*.06,-.05,.03)
+      break
+    case 21:
+      h.ball(0xc9d3e6,0,.2,-.02,.53,.33,.47)
+      h.ball(gold,0,.17,.02,.54,.06,.47)
+      h.jewel(ruby,0,.2,.44,.07,4,.6)
+      for(let i=0;i<4;i++)h.petal(i%2?0xff5a45:0xd8342a,0,.47+i*.02,.05-i*.1,.11,.4,.08,0,-.9-i*.3,.4)
+      break
+    case 22:
+      h.ball(night,0,.5,-.05,.38,.06,.34,0,-.2)
+      h.rod(night,[0,.5,-.05],[0,.72,-.14],.26,.16,12)
+      h.ring(gold,0,.54,-.06,.3,.035,Math.PI/2-.2)
+      h.jewel(aqua,0,.6,.22,.09,6,.5)
+      for(const s of pair)h.ball(0xc596ff,s*.47,.0,.05,.12,.09,.09)
+      break
+    case 23:
+      for(let i=-2;i<=2;i++)h.petal(ivory,i*.08,-.28,.33-Math.abs(i)*.04,.1,.38,.07,Math.PI+i*.18,.35)
+      for(const s of pair)h.ball(ivory,s*.22,.16,.38,.09,.03,.03,s*.3)
+      h.ball(jade,0,.22,.02,.52,.08,.46)
+      h.jewel(mint,0,.25,.45,.085,6,.55)
+      break
+    case 24:
+      h.jewel(aqua,0,.31,.38,.075,6,.5)
+      h.ring(gold,0,.31,.36,.09,.016)
+      break
     case 19:
       for(const s of pair)for(let i=0;i<3;i++)h.petal([ruby,lava,gold][i],s*.167,.011+i*.027,-.113,.127,.61,.147,-s*(1.494-i*.36),-.218,-s*.68)
       for(let i=-1;i<=1;i++)h.petal(i?ruby:sun,0,.242,.158,.14,i?.498:.583,.096,i*.441,-.649,.72)
@@ -422,6 +475,22 @@ function outfit(b,id,team){
     b.ball(mint,s*.483,.554,-.284,.139,.352,.066,-s*.984,-.243)
     b.ball(ivory,s*.48,.342,-.215,.115,.241,.057,-s*1.848,-.197)
   }
+  if(id===20)for(let i=-3;i<=3;i++)for(let row=0;row<2;row++)
+    b.petal(row?0x6b4128:0x8f5a34,i*.09,.5-row*.16,-.24-row*.04,.07,.36,.07,i*.25,-2.3+row*.2)
+  if(id===22)for(let i=0;i<6;i++){
+    const a=i*Math.PI/3+.5
+    b.petal(i%2?fur:palette[id][1],Math.sin(a)*.27,.17,Math.cos(a)*.24,.1,.34,.09,Math.sin(a)*1.6,Math.cos(a)*1.6,.5)
+  }
+  if(id===23){
+    b.ball(0x1d5a3a,0,.43,-.24,.43,.43,.3)
+    b.ball(jade,0,.45,-.26,.4,.4,.29)
+    for(const [x,y] of [[0,.45],[-.2,.58],[.2,.58],[-.2,.32],[.2,.32],[0,.7],[0,.2]])b.jewel(gold,x,y,-.5-.15*(1-Math.hypot(x,y-.45)*2),.09,6,.86)
+  }
+  if(id===24){
+    for(const s of pair)b.petal(trim,s*.08,.56,-.2,.12,.5,.07,-s*2.6,.5,-s*.3)
+    b.petal(fur,0,.2,-.32,.1,.75,.1,.4,-2.2,.5)
+    for(let i=0;i<3;i++)b.ball(0x5b6378,.0,.32-i*.03,-.52-i*.18,.035)
+  }
   if([13,15,16,17,19].includes(id)){
     for(const s of pair)for(let i=0;i<3;i++){
       const c=({13:[purple,night,lilac],15:[brass,gold,sun],16:[0x77d1f4,ivory,milk],17:[0x8d1526,ruby,lava],19:[ruby,lava,gold]})[id]
@@ -433,7 +502,7 @@ function paw(a,id,s,team){
   const [,paws,coat,trim]=palette[id]
   const wing=[8,9,13,15,16,19].includes(id)
   a.ball(coat,s*.051,-.078,.056,.124,.169,.123,s*.391,-.436)
-  if([0,5,10,12,14,15,17].includes(id)){
+  if([0,5,10,12,14,15,17,24].includes(id)){
     a.ball(gold,s*.064,-.016,.037,.154,.116,.164)
     a.ball(id===5?steel:trim,s*.064,.017,.039,.139,.117,.149)
     a.ball(sun,s*.178,.038,.087,.036)
@@ -441,7 +510,7 @@ function paw(a,id,s,team){
   if(wing){
     for(let i=0;i<3;i++)a.petal(i===2?trim:paws,s*.044,-.038,.082+i*.028,.087,.376-i*.049,.071,-s*(1.935+i*.343),-.286)
   }
-  const angry=id===2||id===6||id===14
+  const angry=id===2||id===6||id===14||id===24
   const x=s*.131, z=angry?.317:.235
   a.rod(angry?ruby:gold,[s*.083,-.136,.13],[x,-.14,z-.012],.117,.105)
   a.ball(paws,x,-.147,z,angry?.16:.124,angry?.171:.118,angry?.157:.122)
@@ -449,16 +518,20 @@ function paw(a,id,s,team){
     for(const k of [-1,0,1])a.ball(trim,x+.071*k,-.085,z+.111,.037,.041,.027)
     a.ball(id===2?rose:gold,x,-.159,z+.137,.061,.059,.032)
   }
-  if([0,5,10,12].includes(id)&&s===1){
+  if(id===21&&s===1){
+    a.rod(brass,[.13,-.13,.25],[.13,-.07,.35],.03)
+    a.rod(0xdfe8f5,[.13,-.07,.35],[.13,.25,.47],.04,.012,4)
+  }
+  if([0,5,10,12,20].includes(id)&&s===1){
     const r=id===5?.293:.242
-    const c=id===0?team:id===5?steel:trim
+    const c=id===0?team:id===5?steel:id===20?0x8a5a2a:trim
     a.ball(gold,.164,-.063,.338,r*.874,r,r*.461)
     a.ball(c,.164,-.061,.375,r*.792,r*.916,r*.398)
     a.jewel(sun,.164,-.061,.469,r*.557,4,.527,0,0,1.16)
     a.jewel(c,.164,-.061,.505,r*.27,4,.55)
   }
-  if([1,3,4,7,8,11,13,16,18].includes(id)&&s===-1){
-    const c=({1:leaf,3:lilac,4:leaf,7:lava,8:aqua,11:rose,13:purple,16:0xeeaaff,18:mint})[id]
+  if([1,3,4,7,8,11,13,16,18,22,23].includes(id)&&s===-1){
+    const c=({1:leaf,3:lilac,4:leaf,7:lava,8:aqua,11:rose,13:purple,16:0xeeaaff,18:mint,22:aqua,23:mint})[id]
     a.rod(brass,[-.092,-.361,.312],[-.35,.297,.362],.029,.041)
     a.rod(gold,[-.258,.077,.353],[-.377,.365,.366],.048,.059)
     a.ball(gold,-.092,-.361,.312,.055)
@@ -498,7 +571,7 @@ function craft(id,side){
 }
 export function makeHero(id,side=0){
   id=Number(id)
-  if(!Number.isInteger(id)||!palette[id])throw new RangeError('英雄编号须为 0–19')
+  if(!Number.isInteger(id)||!palette[id])throw new RangeError('英雄编号无效')
   side=Number(side)===1?1:0
   const key=id*2+side
   if(!library.has(key))library.set(key,craft(id,side))
